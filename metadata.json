@@ -1,0 +1,6 @@
+{
+  "name": "WrestleMania Showdown",
+  "description": "High-octane 2D canvas wrestling game with a tactical mission-control dashboard, dynamic strikes and grapples, smart CPU AI, momentum finishers, and 3-count pinfall mechanics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

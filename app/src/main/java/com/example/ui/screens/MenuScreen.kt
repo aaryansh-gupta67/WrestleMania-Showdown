@@ -1,0 +1,623 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SportsMma
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.game.Difficulty
+import com.example.game.Superstar
+import com.example.game.SuperstarRoster
+import com.example.ui.theme.ArenaObsidian
+import com.example.ui.theme.ChampionshipGold
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.OpponentCrimson
+import com.example.ui.theme.PlayerCyan
+import com.example.ui.theme.TelemetryBorder
+import com.example.ui.theme.TelemetryCard
+import com.example.ui.theme.VictoryEmerald
+import com.example.ui.theme.WarRoomSlate
+
+@Composable
+fun MenuScreen(
+    selectedPlayer: Superstar,
+    selectedOpponent: Superstar,
+    difficulty: Difficulty,
+    onSelectPlayer: (Superstar) -> Unit,
+    onSelectOpponent: (Superstar) -> Unit,
+    onSelectDifficulty: (Difficulty) -> Unit,
+    onStartMatch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ArenaObsidian),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .widthIn(max = 760.dp)
+                .align(Alignment.TopCenter)
+                .padding(bottom = 24.dp),
+        ) {
+            // Cinematic Arena Hero Header
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp),
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_arena_hero_1796393988251),
+                    contentDescription = "WrestleMania Showdown arena hero backdrop",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    ArenaObsidian.copy(alpha = 0.25f),
+                                    ArenaObsidian.copy(alpha = 0.72f),
+                                    ArenaObsidian,
+                                )
+                            )
+                        )
+                )
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(VictoryEmerald)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.mission_control_tag),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PlayerCyan,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "WRESTLEMANIA SHOWDOWN",
+                        style = MaterialTheme.typography.displayMedium,
+                        color = InkPrimary,
+                    )
+                    Text(
+                        text = "2D CANVAS ENGINE // TACTICAL MAIN EVENT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ChampionshipGold,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Main Event Matchup Banner
+            MatchupPreviewBar(
+                player = selectedPlayer,
+                opponent = selectedOpponent,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Player Roster Selection
+            SectionLabel(
+                title = stringResource(R.string.select_fighter),
+                accent = PlayerCyan,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(SuperstarRoster.all, key = { "p_${it.id}" }) { star ->
+                    SuperstarCard(
+                        superstar = star,
+                        selected = star.id == selectedPlayer.id,
+                        selectionColor = PlayerCyan,
+                        badgeText = if (star.id == selectedPlayer.id) "PLAYER 1" else star.styleTag,
+                        onClick = { onSelectPlayer(star) },
+                        modifier = Modifier.testTag("player_card_${star.id}"),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Opponent Roster Selection
+            SectionLabel(
+                title = stringResource(R.string.select_opponent),
+                accent = OpponentCrimson,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(SuperstarRoster.all, key = { "o_${it.id}" }) { star ->
+                    SuperstarCard(
+                        superstar = star,
+                        selected = star.id == selectedOpponent.id,
+                        selectionColor = OpponentCrimson,
+                        badgeText = if (star.id == selectedOpponent.id) "CPU RIVAL" else star.styleTag,
+                        onClick = { onSelectOpponent(star) },
+                        modifier = Modifier.testTag("opponent_card_${star.id}"),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // CPU AI Difficulty Selector
+            SectionLabel(
+                title = stringResource(R.string.difficulty_label),
+                accent = ChampionshipGold,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Difficulty.entries.forEach { level ->
+                    val isSelected = level == difficulty
+                    Surface(
+                        onClick = { onSelectDifficulty(level) },
+                        color = if (isSelected) ChampionshipGold.copy(alpha = 0.2f) else TelemetryCard,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) ChampionshipGold else TelemetryBorder,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("difficulty_${level.name.lowercase()}"),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = level.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) ChampionshipGold else InkSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Controls Briefing Card
+            ControlsBriefingCard(modifier = Modifier.padding(horizontal = 16.dp))
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Primary Enter the Ring CTA
+            Button(
+                onClick = onStartMatch,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ChampionshipGold,
+                    contentColor = ArenaObsidian,
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(56.dp)
+                    .testTag("enter_ring_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.enter_ring_cta),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(
+    title: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(14.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(accent)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = InkPrimary,
+        )
+    }
+}
+
+@Composable
+private fun MatchupPreviewBar(
+    player: Superstar,
+    opponent: Superstar,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = WarRoomSlate,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, TelemetryBorder),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "YOU",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PlayerCyan,
+                )
+                Text(
+                    text = player.name,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = player.finisherName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Surface(
+                color = ChampionshipGold.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, ChampionshipGold),
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) {
+                Text(
+                    text = "VS",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = ChampionshipGold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(
+                    text = "CPU AI",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = OpponentCrimson,
+                )
+                Text(
+                    text = opponent.name,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = opponent.finisherName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuperstarCard(
+    superstar: Superstar,
+    selected: Boolean,
+    selectionColor: Color,
+    badgeText: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        color = if (selected) TelemetryCard else WarRoomSlate,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) selectionColor else TelemetryBorder,
+        ),
+        modifier = modifier
+            .width(196.dp)
+            .minimumInteractiveComponentSize(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    color = selectionColor.copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = selectionColor,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(superstar.primaryColor)
+                        .border(1.dp, superstar.secondaryColor, CircleShape)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = superstar.name,
+                style = MaterialTheme.typography.headlineMedium,
+                color = InkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = superstar.moniker,
+                style = MaterialTheme.typography.labelSmall,
+                color = InkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            StatRow("PWR", superstar.powerStat, superstar.primaryColor)
+            Spacer(modifier = Modifier.height(4.dp))
+            StatRow("SPD", superstar.speedStat, superstar.secondaryColor)
+            Spacer(modifier = Modifier.height(4.dp))
+            StatRow("TEC", superstar.techStat, VictoryEmerald)
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Bolt,
+                    contentDescription = null,
+                    tint = ChampionshipGold,
+                    modifier = Modifier.size(13.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = superstar.finisherName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ChampionshipGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatRow(
+    label: String,
+    value: Int,
+    color: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = InkSecondary,
+            modifier = Modifier.width(28.dp),
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(ArenaObsidian),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth((value / 100f).coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .background(color)
+            )
+        }
+        Text(
+            text = "$value",
+            style = MaterialTheme.typography.labelSmall,
+            color = InkPrimary,
+        )
+    }
+}
+
+@Composable
+private fun ControlsBriefingCard(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = TelemetryCard.copy(alpha = 0.78f),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, TelemetryBorder),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.SportsMma,
+                    contentDescription = null,
+                    tint = PlayerCyan,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.controls_guide_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = InkPrimary,
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                KeyHintChip("WASD / STICK", "Move", Modifier.weight(1f))
+                KeyHintChip("J / PUNCH", "3-Hit Combo", Modifier.weight(1f))
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                KeyHintChip("K / KICK", "Knockback", Modifier.weight(1f))
+                KeyHintChip("L / GRAPPLE", "Slam or Pin", Modifier.weight(1f))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Shield,
+                    contentDescription = null,
+                    tint = ChampionshipGold,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Wear down opponent, stand over them when knocked down, and press PIN [L] to hold for the 3-count!",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkSecondary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyHintChip(
+    keyText: String,
+    actionText: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        color = ArenaObsidian.copy(alpha = 0.8f),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, TelemetryBorder),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = keyText,
+                style = MaterialTheme.typography.labelSmall,
+                color = PlayerCyan,
+            )
+            Text(
+                text = actionText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkPrimary,
+            )
+        }
+    }
+}

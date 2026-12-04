@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">WrestleMania Showdown</string>
+    <string name="mission_control_tag">MISSION CONTROL // LIVE RING TELEMETRY</string>
+    <string name="enter_ring_cta">ENTER THE RING</string>
+    <string name="select_fighter">SELECT YOUR SUPERSTAR</string>
+    <string name="select_opponent">TARGET OPPONENT</string>
+    <string name="difficulty_label">AI THREAT LEVEL</string>
+    <string name="controls_guide_title">COMBAT CONTROLS</string>
+    <string name="punch_label">PUNCH</string>
+    <string name="kick_label">KICK</string>
+    <string name="grapple_label">GRAPPLE</string>
+    <string name="pin_label">PIN NOW!</string>
+    <string name="finisher_label">FINISHER</string>
+    <string name="kickout_prompt">TAP TO KICK OUT!</string>
+    <string name="pin_hold_prompt">HOLDING PIN — KEEP POSITION!</string>
+    <string name="pause_title">MATCH PAUSED</string>
+    <string name="resume_cta">RESUME BOUT</string>
+    <string name="rematch_cta">REMATCH</string>
+    <string name="menu_cta">ROSTER MENU</string>
+</resources>
