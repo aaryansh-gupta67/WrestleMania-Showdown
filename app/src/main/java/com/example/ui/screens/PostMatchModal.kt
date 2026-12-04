@@ -14,13 +14,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,10 +39,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ai.AiPanelState
 import com.example.game.MatchOutcome
 import com.example.ui.components.formatClock
 import com.example.ui.theme.ArenaObsidian
 import com.example.ui.theme.ChampionshipGold
+import com.example.ui.theme.DangerRed
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.OpponentCrimson
@@ -51,6 +57,8 @@ import com.example.ui.theme.WarRoomSlate
 @Composable
 fun PostMatchOverlay(
     outcome: MatchOutcome,
+    postMatchAiState: AiPanelState,
+    onRequestAiAnalysis: () -> Unit,
     onRematch: () -> Unit,
     onBackToMenu: () -> Unit,
     modifier: Modifier = Modifier,
@@ -66,7 +74,7 @@ fun PostMatchOverlay(
     ) {
         Surface(
             modifier = Modifier
-                .widthIn(max = 440.dp)
+                .widthIn(max = 460.dp)
                 .fillMaxWidth()
                 .testTag("post_match_modal"),
             color = WarRoomSlate,
@@ -75,7 +83,9 @@ fun PostMatchOverlay(
             shadowElevation = 18.dp,
         ) {
             Column(
-                modifier = Modifier.padding(22.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
@@ -99,7 +109,7 @@ fun PostMatchOverlay(
                     textAlign = TextAlign.Center,
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Mission Control Match Telemetry Summary
                 Surface(
@@ -121,7 +131,105 @@ fun PostMatchOverlay(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Gemini Post-Match Ringside Analyst Card
+                Surface(
+                    color = TelemetryCard,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, PlayerCyan.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = PlayerCyan,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "GEMINI RINGSIDE BREAKDOWN",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PlayerCyan,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        when (postMatchAiState) {
+                            AiPanelState.Idle -> {
+                                OutlinedButton(
+                                    onClick = onRequestAiAnalysis,
+                                    border = BorderStroke(1.dp, PlayerCyan),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("post_match_ai_button"),
+                                ) {
+                                    Text(
+                                        text = "ANALYZE MATCH TELEMETRY",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = PlayerCyan,
+                                    )
+                                }
+                            }
+                            AiPanelState.Loading -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        color = PlayerCyan,
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Text(
+                                        text = "Compiling ringside report...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = PlayerCyan,
+                                    )
+                                }
+                            }
+                            is AiPanelState.Streaming -> {
+                                Text(
+                                    text = postMatchAiState.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkPrimary,
+                                )
+                            }
+                            is AiPanelState.Success -> {
+                                Text(
+                                    text = postMatchAiState.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkPrimary,
+                                )
+                            }
+                            is AiPanelState.Error -> {
+                                Text(
+                                    text = postMatchAiState.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DangerRed,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = onRequestAiAnalysis,
+                                    border = BorderStroke(1.dp, PlayerCyan),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = "RETRY ANALYSIS",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = PlayerCyan,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -27,18 +27,30 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsMma
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,11 +64,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ai.AiPanelState
+import com.example.ai.CoachChatEntry
 import com.example.game.Difficulty
 import com.example.game.Superstar
 import com.example.game.SuperstarRoster
 import com.example.ui.theme.ArenaObsidian
 import com.example.ui.theme.ChampionshipGold
+import com.example.ui.theme.DangerRed
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.OpponentCrimson
@@ -71,9 +86,14 @@ fun MenuScreen(
     selectedPlayer: Superstar,
     selectedOpponent: Superstar,
     difficulty: Difficulty,
+    scoutState: AiPanelState,
+    coachMessages: List<CoachChatEntry>,
+    coachReplyState: AiPanelState,
     onSelectPlayer: (Superstar) -> Unit,
     onSelectOpponent: (Superstar) -> Unit,
     onSelectDifficulty: (Difficulty) -> Unit,
+    onRequestScout: () -> Unit,
+    onAskCoach: (String) -> Unit,
     onStartMatch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -158,6 +178,18 @@ fun MenuScreen(
             MatchupPreviewBar(
                 player = selectedPlayer,
                 opponent = selectedOpponent,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Gemini Tactical Scout & Corner Coach Card
+            GeminiTacticalHubCard(
+                scoutState = scoutState,
+                coachMessages = coachMessages,
+                coachReplyState = coachReplyState,
+                onRequestScout = onRequestScout,
+                onAskCoach = onAskCoach,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
@@ -287,6 +319,287 @@ fun MenuScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeminiTacticalHubCard(
+    scoutState: AiPanelState,
+    coachMessages: List<CoachChatEntry>,
+    coachReplyState: AiPanelState,
+    onRequestScout: () -> Unit,
+    onAskCoach: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showCoachChat by remember { mutableStateOf(false) }
+    var questionText by remember { mutableStateOf("") }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = TelemetryCard,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, PlayerCyan.copy(alpha = 0.5f)),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = "Gemini Tactical Intelligence",
+                        tint = PlayerCyan,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "GEMINI RINGSIDE INTELLIGENCE",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = PlayerCyan,
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { showCoachChat = !showCoachChat },
+                    border = BorderStroke(1.dp, TelemetryBorder),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.testTag("toggle_coach_chat_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Psychology,
+                        contentDescription = null,
+                        tint = ChampionshipGold,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (showCoachChat) "HIDE COACH" else "CORNER COACH",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ChampionshipGold,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            when (scoutState) {
+                AiPanelState.Idle -> {
+                    Text(
+                        text = "Tap AI Scout Briefing for a live matchup gameplan, promo callout, and pinfall timing window.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkSecondary,
+                    )
+                }
+                AiPanelState.Loading -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = PlayerCyan,
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = "Analyzing fighter telemetry...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PlayerCyan,
+                        )
+                    }
+                }
+                is AiPanelState.Streaming -> {
+                    Text(
+                        text = scoutState.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkPrimary,
+                    )
+                }
+                is AiPanelState.Success -> {
+                    Text(
+                        text = scoutState.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkPrimary,
+                    )
+                }
+                is AiPanelState.Error -> {
+                    Text(
+                        text = scoutState.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DangerRed,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = onRequestScout,
+                enabled = scoutState !is AiPanelState.Loading,
+                border = BorderStroke(1.dp, PlayerCyan),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("ai_scout_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = PlayerCyan,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (scoutState is AiPanelState.Success) "REFRESH AI SCOUT BRIEFING" else "GENERATE AI SCOUT BRIEFING",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = PlayerCyan,
+                )
+            }
+
+            if (showCoachChat) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(TelemetryBorder)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "CORNER COACH Q&A",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ChampionshipGold,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                if (coachMessages.isEmpty() && coachReplyState !is AiPanelState.Loading && coachReplyState !is AiPanelState.Streaming) {
+                    Text(
+                        text = "Ask how to counter your rival, land 3-hit combos, or escape a 3-count pin.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkSecondary,
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        coachMessages.takeLast(4).forEach { msg ->
+                            Surface(
+                                color = if (msg.isUser) WarRoomSlate else ArenaObsidian.copy(alpha = 0.85f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (msg.isUser) TelemetryBorder else ChampionshipGold.copy(alpha = 0.45f),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = (if (msg.isUser) "YOU: " else "COACH: ") + msg.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkPrimary,
+                                    modifier = Modifier.padding(8.dp),
+                                )
+                            }
+                        }
+
+                        when (coachReplyState) {
+                            AiPanelState.Loading -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        color = ChampionshipGold,
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Text(
+                                        text = "Coach is formulating tactic...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ChampionshipGold,
+                                    )
+                                }
+                            }
+                            is AiPanelState.Streaming -> {
+                                Surface(
+                                    color = ArenaObsidian.copy(alpha = 0.85f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, ChampionshipGold.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = "COACH: ${coachReplyState.text}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = InkPrimary,
+                                        modifier = Modifier.padding(8.dp),
+                                    )
+                                }
+                            }
+                            is AiPanelState.Error -> {
+                                Text(
+                                    text = coachReplyState.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DangerRed,
+                                )
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = questionText,
+                        onValueChange = { questionText = it },
+                        placeholder = {
+                            Text(
+                                text = "Ask Corner Coach...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkSecondary,
+                            )
+                        },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = ChampionshipGold,
+                            unfocusedBorderColor = TelemetryBorder,
+                            focusedTextColor = InkPrimary,
+                            unfocusedTextColor = InkPrimary,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("coach_input_field"),
+                    )
+
+                    IconButton(
+                        onClick = {
+                            if (questionText.isNotBlank() && coachReplyState !is AiPanelState.Loading) {
+                                onAskCoach(questionText)
+                                questionText = ""
+                            }
+                        },
+                        enabled = questionText.isNotBlank() && coachReplyState !is AiPanelState.Loading,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ChampionshipGold)
+                            .testTag("coach_send_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send question to Corner Coach",
+                            tint = ArenaObsidian,
+                        )
+                    }
+                }
             }
         }
     }

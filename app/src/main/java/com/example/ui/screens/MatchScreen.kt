@@ -67,6 +67,7 @@ fun MatchScreen(
     onCombatAction: (CombatInput) -> Unit,
     onTogglePause: () -> Unit,
     onToggleMute: () -> Unit,
+    onRequestPostMatchAi: () -> Unit,
     onRematch: () -> Unit,
     onBackToMenu: () -> Unit,
     modifier: Modifier = Modifier,
@@ -278,6 +279,8 @@ fun MatchScreen(
         world.outcome?.let { outcome ->
             PostMatchOverlay(
                 outcome = outcome,
+                postMatchAiState = uiState.postMatchAiState,
+                onRequestAiAnalysis = onRequestPostMatchAi,
                 onRematch = onRematch,
                 onBackToMenu = onBackToMenu,
             )
