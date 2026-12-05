@@ -42,6 +42,7 @@ jobs:
           mkdir -p artifacts
           test -f build/WrestleManiaShowdown
           chmod +x build/WrestleManiaShowdown
+          cp build/WrestleManiaShowdown artifacts/WrestleManiaShowdown-linux-x64
           tar -czf artifacts/WrestleManiaShowdown-linux-x64.tar.gz -C build WrestleManiaShowdown
 
       - name: Package macOS DMG
