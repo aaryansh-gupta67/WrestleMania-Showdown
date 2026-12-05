@@ -4,6 +4,7 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -35,19 +36,27 @@ jobs:
           if (-not $exe) { throw "WrestleManiaShowdown.exe not found" }
           Copy-Item $exe.FullName artifacts/WrestleManiaShowdown-windows-x64.exe
 
-      - name: Package Linux Archive
+      - name: Package Linux Executable
         if: runner.os == 'Linux'
         run: |
           mkdir -p artifacts
+          test -f build/WrestleManiaShowdown
+          chmod +x build/WrestleManiaShowdown
           tar -czf artifacts/WrestleManiaShowdown-linux-x64.tar.gz -C build WrestleManiaShowdown
 
       - name: Package macOS DMG
         if: runner.os == 'macOS'
         run: |
-          mkdir -p artifacts
+          mkdir -p artifacts dmg_stage
           APP_PATH=$(find build -maxdepth 3 -type d -name "WrestleManiaShowdown.app" | head -n 1)
           test -n "$APP_PATH"
-          hdiutil create -volname "WrestleMania Showdown" -srcfolder "$APP_PATH" -ov -format UDZO artifacts/WrestleManiaShowdown-macos.dmg
+          cp -R "$APP_PATH" dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          for attempt in 1 2 3; do
+            hdiutil create -volname "WrestleMania Showdown" -srcfolder dmg_stage -ov -format UDZO artifacts/WrestleManiaShowdown-macos.dmg && break
+            sleep 3
+          done
+          test -f artifacts/WrestleManiaShowdown-macos.dmg
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
