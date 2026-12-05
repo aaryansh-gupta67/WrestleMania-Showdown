@@ -9,10 +9,26 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build --config Release --parallel
-      - run: cpack -C Release --config build/CPackConfig.cmake -B dist
-      - uses: actions/upload-artifact@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Package (EXE / Linux / DMG)
+        run: cpack -C Release --config build/CPackConfig.cmake -B dist
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
         with:
           name: wrestlemania-${{ matrix.os }}
-          path: dist/*
+          path: |
+            build/Release/*.exe
+            dist/*
