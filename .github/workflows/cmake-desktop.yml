@@ -7,8 +7,12 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      NODE_OPTIONS: "--max-old-space-size=4096"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -22,13 +26,32 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Package (EXE / Linux / DMG)
-        run: cpack -C Release --config build/CPackConfig.cmake -B dist
+      - name: Package Windows EXE
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          $exe = Get-ChildItem -Path build -Filter "WrestleManiaShowdown.exe" -Recurse | Select-Object -First 1
+          if (-not $exe) { throw "WrestleManiaShowdown.exe not found" }
+          Copy-Item $exe.FullName artifacts/WrestleManiaShowdown-windows-x64.exe
+
+      - name: Package Linux Archive
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p artifacts
+          tar -czf artifacts/WrestleManiaShowdown-linux-x64.tar.gz -C build WrestleManiaShowdown
+
+      - name: Package macOS DMG
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p artifacts
+          APP_PATH=$(find build -maxdepth 3 -type d -name "WrestleManiaShowdown.app" | head -n 1)
+          test -n "$APP_PATH"
+          hdiutil create -volname "WrestleMania Showdown" -srcfolder "$APP_PATH" -ov -format UDZO artifacts/WrestleManiaShowdown-macos.dmg
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: wrestlemania-${{ matrix.os }}
-          path: |
-            build/Release/*.exe
-            dist/*
+          path: artifacts/
+          if-no-files-found: error
