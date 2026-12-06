@@ -21,6 +21,23 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev
 
+      - name: Generate macOS App Icon (.icns)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p WrestleManiaShowdown.iconset
+          SRC="desktop_assets/wrestlemania_icon.png"
+          sips -z 16 16     "$SRC" --out WrestleManiaShowdown.iconset/icon_16x16.png
+          sips -z 32 32     "$SRC" --out WrestleManiaShowdown.iconset/icon_16x16@2x.png
+          sips -z 32 32     "$SRC" --out WrestleManiaShowdown.iconset/icon_32x32.png
+          sips -z 64 64     "$SRC" --out WrestleManiaShowdown.iconset/icon_32x32@2x.png
+          sips -z 128 128   "$SRC" --out WrestleManiaShowdown.iconset/icon_128x128.png
+          sips -z 256 256   "$SRC" --out WrestleManiaShowdown.iconset/icon_128x128@2x.png
+          sips -z 256 256   "$SRC" --out WrestleManiaShowdown.iconset/icon_256x256.png
+          sips -z 512 512   "$SRC" --out WrestleManiaShowdown.iconset/icon_256x256@2x.png
+          sips -z 512 512   "$SRC" --out WrestleManiaShowdown.iconset/icon_512x512.png
+          cp "$SRC" WrestleManiaShowdown.iconset/icon_512x512@2x.png
+          iconutil -c icns WrestleManiaShowdown.iconset -o desktop_assets/WrestleManiaShowdown.icns
+
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
@@ -39,11 +56,16 @@ jobs:
       - name: Package Linux Executable
         if: runner.os == 'Linux'
         run: |
-          mkdir -p artifacts
+          mkdir -p artifacts linux_pkg
           test -f build/WrestleManiaShowdown
           chmod +x build/WrestleManiaShowdown
           cp build/WrestleManiaShowdown artifacts/WrestleManiaShowdown-linux-x64
-          tar -czf artifacts/WrestleManiaShowdown-linux-x64.tar.gz -C build WrestleManiaShowdown
+          cp desktop_assets/wrestlemania_icon.png artifacts/wrestlemania_icon.png
+          cp desktop_assets/wrestlemania-showdown.desktop artifacts/wrestlemania-showdown.desktop
+          cp build/WrestleManiaShowdown linux_pkg/WrestleManiaShowdown-linux-x64
+          cp desktop_assets/wrestlemania_icon.png linux_pkg/wrestlemania_icon.png
+          cp desktop_assets/wrestlemania-showdown.desktop linux_pkg/wrestlemania-showdown.desktop
+          tar -czf artifacts/WrestleManiaShowdown-linux-x64.tar.gz -C linux_pkg .
 
       - name: Package macOS DMG
         if: runner.os == 'macOS'

@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "../desktop_assets/embedded_assets.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -20,6 +21,21 @@ int main() {
     const int W = 1100, H = 680;
     InitWindow(W, H, "WrestleMania Showdown - Mission Control");
     SetTargetFPS(60);
+
+    Image logoImg = LoadImageFromMemory(".png", WM_LOGO_PNG, (int)WM_LOGO_PNG_LEN);
+    Texture2D logoTex = {0};
+    if (logoImg.data != nullptr) {
+        SetWindowIcon(logoImg);
+        logoTex = LoadTextureFromImage(logoImg);
+        UnloadImage(logoImg);
+    }
+
+    Image arenaImg = LoadImageFromMemory(".jpg", WM_ARENA_JPG, (int)WM_ARENA_JPG_LEN);
+    Texture2D arenaTex = {0};
+    if (arenaImg.data != nullptr) {
+        arenaTex = LoadTextureFromImage(arenaImg);
+        UnloadImage(arenaImg);
+    }
 
     bool inMenu = true, matchOver = false, playerWon = false;
     Fighter p{340, 410, 0, 0, true, true, 120, 120, 0, Action::Idle, 0, 0, 0, false, {0, 229, 255, 255}};
@@ -170,21 +186,60 @@ int main() {
         }
 
         BeginDrawing();
-        ClearBackground({7, 10, 16, 255});
+        ClearBackground({5, 12, 20, 255});
+
+        if (arenaTex.id != 0) {
+            DrawTexturePro(
+                arenaTex,
+                {0.0f, 0.0f, (float)arenaTex.width, (float)arenaTex.height},
+                {0.0f, 0.0f, (float)W, (float)H},
+                {0.0f, 0.0f},
+                0.0f,
+                inMenu ? Fade(WHITE, 0.42f) : Fade(WHITE, 0.22f)
+            );
+            DrawRectangle(0, 0, W, H, {5, 12, 20, inMenu ? (unsigned char)145 : (unsigned char)185});
+        }
 
         if (inMenu) {
-            DrawText("WRESTLEMANIA SHOWDOWN", 220, 180, 48, {255, 184, 0, 255});
-            DrawText("MISSION CONTROL 2D WRESTLING ENGINE", 310, 245, 22, {0, 229, 255, 255});
-            DrawText("MOVE: WASD   |   PUNCH: J   |   KICK: K   |   GRAPPLE / PIN: L   |   FINISHER: SPACE", 150, 340, 18, LIGHTGRAY);
-            DrawText("PRESS [ENTER] TO ENTER THE RING", 355, 440, 24, {0, 230, 118, 255});
+            if (logoTex.id != 0) {
+                DrawTexturePro(
+                    logoTex,
+                    {0.0f, 0.0f, (float)logoTex.width, (float)logoTex.height},
+                    {(W - 240.0f) * 0.5f, 64.0f, 240.0f, 240.0f},
+                    {0.0f, 0.0f},
+                    0.0f,
+                    WHITE
+                );
+            }
+            const char* title = "WRESTLEMANIA SHOWDOWN";
+            int tw = MeasureText(title, 44);
+            DrawText(title, (W - tw) / 2, 326, 44, {255, 184, 0, 255});
+
+            const char* sub = "MISSION CONTROL 2D WRESTLING ENGINE";
+            int sw = MeasureText(sub, 20);
+            DrawText(sub, (W - sw) / 2, 382, 20, {0, 229, 255, 255});
+
+            DrawRectangle(110, 442, W - 220, 62, {12, 22, 36, 220});
+            DrawRectangleLinesEx({110, 442, (float)(W - 220), 62}, 1.5f, {0, 229, 255, 140});
+            const char* controls = "MOVE: WASD   |   PUNCH: J   |   KICK: K   |   GRAPPLE / PIN: L   |   FINISHER: SPACE";
+            int cw = MeasureText(controls, 18);
+            DrawText(controls, (W - cw) / 2, 464, 18, LIGHTGRAY);
+
+            const char* cta = "PRESS [ENTER] TO ENTER THE RING";
+            int ctaw = MeasureText(cta, 24);
+            DrawText(cta, (W - ctaw) / 2, 548, 24, {0, 230, 118, 255});
         } else {
-            // Ring mat & ropes
-            DrawRectangle(110, 210, 880, 380, {26, 34, 50, 255});
-            DrawRectangleLinesEx({110, 210, 880, 380}, 4, {0, 229, 255, 180});
-            DrawCircleLines(550, 400, 75, {255, 184, 0, 110});
+            // Ring mat, corner posts & ropes
+            DrawRectangle(110, 210, 880, 380, {22, 30, 46, 245});
+            DrawRectangleLinesEx({110, 210, 880, 380}, 4, {0, 229, 255, 200});
+            DrawCircleLines(550, 400, 75, {255, 184, 0, 130});
+            DrawRectangle(102, 202, 16, 16, {0, 229, 255, 255});
+            DrawRectangle(982, 202, 16, 16, {255, 46, 84, 255});
+            DrawRectangle(102, 582, 16, 16, {0, 229, 255, 255});
+            DrawRectangle(982, 582, 16, 16, {255, 46, 84, 255});
 
             auto drawFighter = [&](const Fighter& f) {
-                DrawEllipse((int)f.x, (int)f.y + 4, 26, 9, {0, 0, 0, 130});
+                DrawEllipse((int)f.x, (int)f.y + 4, 26, 9, {0, 0, 0, 145});
                 float fy = f.y - f.z;
                 if (f.action == Action::KnockedDown || f.action == Action::Pinned) {
                     DrawRectangleRounded({f.x - 35, fy - 12, 70, 20}, 0.4f, 6, f.gearColor);
@@ -231,6 +286,8 @@ int main() {
         EndDrawing();
     }
 
+    if (logoTex.id != 0) UnloadTexture(logoTex);
+    if (arenaTex.id != 0) UnloadTexture(arenaTex);
     CloseWindow();
     return 0;
 }

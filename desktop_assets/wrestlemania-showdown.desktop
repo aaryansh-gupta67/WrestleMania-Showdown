@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WrestleMania Showdown
+Comment=Mission Control 2D Wrestling Engine
+Exec=./WrestleManiaShowdown-linux-x64
+Icon=wrestlemania_icon
+Terminal=false
+Categories=Game;ArcadeGame;

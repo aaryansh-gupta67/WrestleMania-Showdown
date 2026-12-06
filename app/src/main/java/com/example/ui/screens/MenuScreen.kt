@@ -139,36 +139,52 @@ fun MenuScreen(
                         )
                 )
 
-                Column(
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
+                        .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(VictoryEmerald)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_game_logo),
+                        contentDescription = "WrestleMania Showdown official emblem",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.5.dp, ChampionshipGold.copy(alpha = 0.85f), RoundedCornerShape(16.dp)),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(VictoryEmerald)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.mission_control_tag),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PlayerCyan,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = stringResource(R.string.mission_control_tag),
+                            text = "WRESTLEMANIA SHOWDOWN",
+                            style = MaterialTheme.typography.displayMedium,
+                            color = InkPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "2D CANVAS ENGINE // TACTICAL MAIN EVENT",
                             style = MaterialTheme.typography.labelSmall,
-                            color = PlayerCyan,
+                            color = ChampionshipGold,
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "WRESTLEMANIA SHOWDOWN",
-                        style = MaterialTheme.typography.displayMedium,
-                        color = InkPrimary,
-                    )
-                    Text(
-                        text = "2D CANVAS ENGINE // TACTICAL MAIN EVENT",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ChampionshipGold,
-                    )
                 }
             }
 
