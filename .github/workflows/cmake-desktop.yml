@@ -19,7 +19,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev
+          sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev rpm
 
       - name: Generate macOS App Icon (.icns)
         if: runner.os == 'macOS'
@@ -44,16 +44,41 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Package Windows EXE
+      - name: Package Windows EXE and MSIX
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          New-Item -ItemType Directory -Force -Path artifacts, msix_stage/Assets | Out-Null
           $exe = Get-ChildItem -Path build -Filter "WrestleManiaShowdown.exe" -Recurse | Select-Object -First 1
           if (-not $exe) { throw "WrestleManiaShowdown.exe not found" }
           Copy-Item $exe.FullName artifacts/WrestleManiaShowdown-windows-x64.exe
 
-      - name: Package Linux Executable
+          Copy-Item $exe.FullName msix_stage/WrestleManiaShowdown.exe
+          Copy-Item desktop_assets/msix/AppxManifest.xml msix_stage/AppxManifest.xml
+          Copy-Item desktop_assets/msix/Assets/* msix_stage/Assets/
+
+          $sdkBin = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName "x64" } |
+            Where-Object { Test-Path (Join-Path $_ "makeappx.exe") } |
+            Select-Object -First 1
+          if (-not $sdkBin) { throw "Windows SDK makeappx.exe not found" }
+
+          & "$sdkBin\makeappx.exe" pack /d msix_stage /p artifacts/WrestleManiaShowdown-windows-x64.msix /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
+
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=WrestleManiaShowdown" `
+            -KeyUsage DigitalSignature -FriendlyName "WrestleMania Showdown" `
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $certPwd = ConvertTo-SecureString -String "wrestlemania" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath msix_cert.pfx -Password $certPwd | Out-Null
+          Export-Certificate -Cert $cert -FilePath artifacts/WrestleManiaShowdown-msix.cer | Out-Null
+          & "$sdkBin\signtool.exe" sign /fd SHA256 /f msix_cert.pfx /p "wrestlemania" artifacts/WrestleManiaShowdown-windows-x64.msix
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed" }
+
+      - name: Package Linux Binary, DEB and RPM
         if: runner.os == 'Linux'
         run: |
           mkdir -p artifacts linux_pkg
@@ -66,6 +91,32 @@ jobs:
           cp desktop_assets/wrestlemania_icon.png linux_pkg/wrestlemania_icon.png
           cp desktop_assets/wrestlemania-showdown.desktop linux_pkg/wrestlemania-showdown.desktop
           tar -czf artifacts/WrestleManiaShowdown-linux-x64.tar.gz -C linux_pkg .
+
+          # Build .deb
+          mkdir -p deb_pkg/DEBIAN deb_pkg/usr/local/bin deb_pkg/usr/share/pixmaps deb_pkg/usr/share/applications
+          cp build/WrestleManiaShowdown deb_pkg/usr/local/bin/wrestlemania-showdown
+          chmod 755 deb_pkg/usr/local/bin/wrestlemania-showdown
+          cp desktop_assets/wrestlemania_icon.png deb_pkg/usr/share/pixmaps/wrestlemania_icon.png
+          cp desktop_assets/linux/wrestlemania-showdown.desktop deb_pkg/usr/share/applications/wrestlemania-showdown.desktop
+          cat << 'EOF' > deb_pkg/DEBIAN/control
+          Package: wrestlemania-showdown
+          Version: 1.0.0
+          Section: games
+          Priority: optional
+          Architecture: amd64
+          Depends: libc6, libgl1, libx11-6, libasound2t64 | libasound2
+          Maintainer: WrestleMania Showdown <dev@example.com>
+          Description: WrestleMania Showdown - Mission Control 2D Wrestling Engine
+          EOF
+          dpkg-deb --build deb_pkg artifacts/WrestleManiaShowdown-linux-amd64.deb
+
+          # Build .rpm
+          mkdir -p rpmbuild/BUILD rpmbuild/RPMS rpmbuild/SOURCES rpmbuild/SPECS rpmbuild/SRPMS
+          cp build/WrestleManiaShowdown rpmbuild/SOURCES/wrestlemania-showdown
+          cp desktop_assets/wrestlemania_icon.png rpmbuild/SOURCES/wrestlemania_icon.png
+          cp desktop_assets/linux/wrestlemania-showdown.desktop rpmbuild/SOURCES/wrestlemania-showdown.desktop
+          rpmbuild -bb --define "_topdir $(pwd)/rpmbuild" desktop_assets/linux/wrestlemania-showdown.spec
+          cp rpmbuild/RPMS/x86_64/wrestlemania-showdown-*.rpm artifacts/WrestleManiaShowdown-linux-x86_64.rpm
 
       - name: Package macOS DMG and APP
         if: runner.os == 'macOS'
