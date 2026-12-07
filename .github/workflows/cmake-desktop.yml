@@ -67,7 +67,7 @@ jobs:
           cp desktop_assets/wrestlemania-showdown.desktop linux_pkg/wrestlemania-showdown.desktop
           tar -czf artifacts/WrestleManiaShowdown-linux-x64.tar.gz -C linux_pkg .
 
-      - name: Package macOS DMG
+      - name: Package macOS DMG and APP
         if: runner.os == 'macOS'
         run: |
           mkdir -p artifacts dmg_stage
@@ -80,6 +80,8 @@ jobs:
             sleep 3
           done
           test -f artifacts/WrestleManiaShowdown-macos.dmg
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" artifacts/WrestleManiaShowdown-macos-app.zip
+          test -f artifacts/WrestleManiaShowdown-macos-app.zip
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
