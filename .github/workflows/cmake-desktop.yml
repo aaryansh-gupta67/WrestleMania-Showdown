@@ -11,7 +11,7 @@ jobs:
     env:
       NODE_OPTIONS: "--max-old-space-size=4096"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 1
 
@@ -135,7 +135,7 @@ jobs:
           test -f artifacts/WrestleManiaShowdown-macos-app.zip
 
       - name: Upload Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: wrestlemania-${{ matrix.os }}
           path: artifacts/
