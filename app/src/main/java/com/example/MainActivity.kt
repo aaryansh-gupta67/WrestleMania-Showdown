@@ -150,6 +150,8 @@ private fun AuthenticatedShowdownShell(
     val uiState by vm.uiState.collectAsStateWithLifecycle()
     val profileState by vm.careerProfileState.collectAsStateWithLifecycle()
     val matchesState by vm.recentMatchesState.collectAsStateWithLifecycle()
+    val dualDbStats by vm.dualDbStats.collectAsStateWithLifecycle()
+    val matchFilter by vm.matchFilter.collectAsStateWithLifecycle()
 
     Crossfade(
         targetState = uiState.screen,
@@ -162,12 +164,16 @@ private fun AuthenticatedShowdownShell(
                 userEmail = email,
                 profileState = profileState,
                 matchesState = matchesState,
+                dualDbStats = dualDbStats,
+                matchFilter = matchFilter,
                 selectedPlayer = uiState.selectedPlayer,
                 selectedOpponent = uiState.selectedOpponent,
                 difficulty = uiState.difficulty,
                 scoutState = uiState.scoutState,
                 coachMessages = uiState.coachMessages,
                 coachReplyState = uiState.coachReplyState,
+                onSelectMatchFilter = vm::selectMatchFilter,
+                onSyncPendingNow = vm::syncPendingRecordsNow,
                 onSelectPlayer = vm::selectPlayer,
                 onSelectOpponent = vm::selectOpponent,
                 onSelectDifficulty = vm::selectDifficulty,

@@ -69,6 +69,8 @@ import com.example.R
 import com.example.ai.AiPanelState
 import com.example.ai.CoachChatEntry
 import com.example.data.CloudUiState
+import com.example.data.DualDbSyncStats
+import com.example.data.MatchHistoryFilter
 import com.example.data.MatchRecord
 import com.example.data.UserCareerProfile
 import com.example.game.Difficulty
@@ -93,12 +95,16 @@ fun MenuScreen(
     userEmail: String?,
     profileState: CloudUiState<UserCareerProfile?>,
     matchesState: CloudUiState<List<MatchRecord>>,
+    dualDbStats: DualDbSyncStats,
+    matchFilter: MatchHistoryFilter,
     selectedPlayer: Superstar,
     selectedOpponent: Superstar,
     difficulty: Difficulty,
     scoutState: AiPanelState,
     coachMessages: List<CoachChatEntry>,
     coachReplyState: AiPanelState,
+    onSelectMatchFilter: (MatchHistoryFilter) -> Unit,
+    onSyncPendingNow: () -> Unit,
     onSelectPlayer: (Superstar) -> Unit,
     onSelectOpponent: (Superstar) -> Unit,
     onSelectDifficulty: (Difficulty) -> Unit,
@@ -220,10 +226,14 @@ fun MenuScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Cloud Career Stats & Chronological Match Ledger
+            // SQLite + Firebase Cloud Career Stats & Chronological Match Ledger
             CareerLedgerCard(
                 profileState = profileState,
                 matchesState = matchesState,
+                dualDbStats = dualDbStats,
+                matchFilter = matchFilter,
+                onSelectMatchFilter = onSelectMatchFilter,
+                onSyncPendingNow = onSyncPendingNow,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 

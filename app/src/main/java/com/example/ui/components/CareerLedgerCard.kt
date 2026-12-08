@@ -14,8 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -38,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.CloudUiState
+import com.example.data.DualDbSyncStats
+import com.example.data.MatchHistoryFilter
 import com.example.data.MatchRecord
 import com.example.data.UserCareerProfile
 import com.example.ui.theme.ArenaObsidian
@@ -46,6 +49,7 @@ import com.example.ui.theme.DangerRed
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.OpponentCrimson
+import com.example.ui.theme.OverdriveAmber
 import com.example.ui.theme.PlayerCyan
 import com.example.ui.theme.TelemetryBorder
 import com.example.ui.theme.TelemetryCard
@@ -56,9 +60,14 @@ import com.example.ui.theme.WarRoomSlate
 fun CareerLedgerCard(
     profileState: CloudUiState<UserCareerProfile?>,
     matchesState: CloudUiState<List<MatchRecord>>,
+    dualDbStats: DualDbSyncStats,
+    matchFilter: MatchHistoryFilter,
+    onSelectMatchFilter: (MatchHistoryFilter) -> Unit,
+    onSyncPendingNow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showAllMatches by remember { mutableStateOf(false) }
+    val hasPending = dualDbStats.pendingFirebaseCount > 0
 
     Surface(
         modifier = modifier
@@ -74,7 +83,10 @@ fun CareerLedgerCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
                     Icon(
                         imageVector = Icons.Default.EmojiEvents,
                         contentDescription = "Career Record",
@@ -86,29 +98,40 @@ fun CareerLedgerCard(
                         text = stringResource(R.string.career_ledger_title),
                         style = MaterialTheme.typography.labelLarge,
                         color = ChampionshipGold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 
                 Surface(
-                    color = VictoryEmerald.copy(alpha = 0.14f),
+                    onClick = { if (hasPending) onSyncPendingNow() },
+                    enabled = hasPending,
+                    color = (if (hasPending) OverdriveAmber else VictoryEmerald).copy(alpha = 0.14f),
                     shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, VictoryEmerald.copy(alpha = 0.45f)),
+                    border = BorderStroke(
+                        1.dp,
+                        (if (hasPending) OverdriveAmber else VictoryEmerald).copy(alpha = 0.45f),
+                    ),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.Default.CloudDone,
+                            imageVector = if (hasPending) Icons.Default.CloudUpload else Icons.Default.CloudDone,
                             contentDescription = null,
-                            tint = VictoryEmerald,
+                            tint = if (hasPending) OverdriveAmber else VictoryEmerald,
                             modifier = Modifier.size(12.dp),
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "CLOUD SYNC",
+                            text = if (hasPending) {
+                                "SQL (${dualDbStats.pendingFirebaseCount} SYNC)"
+                            } else {
+                                "SQL + FIREBASE"
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = VictoryEmerald,
+                            color = if (hasPending) OverdriveAmber else VictoryEmerald,
                         )
                     }
                 }
@@ -128,7 +151,7 @@ fun CareerLedgerCard(
                             strokeWidth = 2.dp,
                         )
                         Text(
-                            text = "Syncing career telemetry...",
+                            text = "Querying SQLite & Firebase...",
                             style = MaterialTheme.typography.bodyMedium,
                             color = InkSecondary,
                         )
@@ -199,14 +222,14 @@ fun CareerLedgerCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.History,
+                        imageVector = Icons.Default.Storage,
                         contentDescription = null,
                         tint = PlayerCyan,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "RECENT BOUTS",
+                        text = "SQL MATCH LEDGER (${dualDbStats.totalSqlMatches})",
                         style = MaterialTheme.typography.labelSmall,
                         color = PlayerCyan,
                     )
@@ -227,6 +250,37 @@ fun CareerLedgerCard(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
+
+            // SQL Filter Tabs (ALL / WINS / LOSSES)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MatchHistoryFilter.entries.forEach { option ->
+                    val selected = option == matchFilter
+                    Surface(
+                        onClick = { onSelectMatchFilter(option) },
+                        color = if (selected) PlayerCyan.copy(alpha = 0.18f) else ArenaObsidian.copy(alpha = 0.7f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) PlayerCyan else TelemetryBorder,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("sql_filter_${option.name.lowercase()}"),
+                    ) {
+                        Text(
+                            text = option.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) PlayerCyan else InkSecondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             when (matchesState) {
                 CloudUiState.Loading -> {
@@ -249,7 +303,11 @@ fun CareerLedgerCard(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = "No bouts recorded yet. Enter the ring to log your first victory!",
+                                text = if (matchFilter == MatchHistoryFilter.ALL) {
+                                    "No bouts recorded yet. Enter the ring to log your first victory!"
+                                } else {
+                                    "No ${matchFilter.label.lowercase()} bouts found in local SQL ledger."
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = InkSecondary,
                                 modifier = Modifier.padding(10.dp),

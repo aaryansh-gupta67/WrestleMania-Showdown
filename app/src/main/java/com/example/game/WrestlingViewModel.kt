@@ -8,12 +8,14 @@ import com.example.ai.CoachChatEntry
 import com.example.ai.RingsideAiService
 import com.example.data.CareerRepository
 import com.example.data.CloudUiState
+import com.example.data.DualDbSyncStats
+import com.example.data.MatchHistoryFilter
 import com.example.data.MatchRecord
 import com.example.data.UserCareerProfile
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.content
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -53,6 +57,7 @@ data class GameUiState(
     val cloudMatchSaveState: CloudMatchSaveState = CloudMatchSaveState.Idle,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class WrestlingViewModel(
     private val currentUserId: String,
     private val displayName: String,
@@ -66,6 +71,9 @@ class WrestlingViewModel(
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
+    private val _matchFilter = MutableStateFlow(MatchHistoryFilter.ALL)
+    val matchFilter: StateFlow<MatchHistoryFilter> = _matchFilter.asStateFlow()
+
     private var scoutJob: Job? = null
     private var postMatchAiJob: Job? = null
     private var coachJob: Job? = null
@@ -75,6 +83,14 @@ class WrestlingViewModel(
     private var pendingBreakdownForSavedMatch: String? = null
     private var userChangedPlayer = false
     private var restoredFavoriteOnce = false
+
+    val dualDbStats: StateFlow<DualDbSyncStats> =
+        careerRepository.observeDualDbStats(currentUserId)
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000L),
+                initialValue = DualDbSyncStats(),
+            )
 
     val careerProfileState: StateFlow<CloudUiState<UserCareerProfile?>> =
         careerRepository.observeProfile(currentUserId)
@@ -89,12 +105,8 @@ class WrestlingViewModel(
             }
             .map<UserCareerProfile?, CloudUiState<UserCareerProfile?>> { CloudUiState.Success(it) }
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                emit(CloudUiState.Error(rootError.localizedMessage ?: "Failed to sync career profile."))
+                if (error is CancellationException) throw error
+                emit(CloudUiState.Error(error.localizedMessage ?: "Failed to read local career SQL table."))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -103,15 +115,14 @@ class WrestlingViewModel(
             )
 
     val recentMatchesState: StateFlow<CloudUiState<List<MatchRecord>>> =
-        careerRepository.observeRecentMatches(currentUserId)
+        _matchFilter
+            .flatMapLatest { filter ->
+                careerRepository.observeRecentMatches(currentUserId, filter = filter)
+            }
             .map<List<MatchRecord>, CloudUiState<List<MatchRecord>>> { CloudUiState.Success(it) }
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                emit(CloudUiState.Error(rootError.localizedMessage ?: "Failed to load match history."))
+                if (error is CancellationException) throw error
+                emit(CloudUiState.Error(error.localizedMessage ?: "Failed to query SQL match ledger."))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -133,8 +144,45 @@ class WrestlingViewModel(
     init {
         viewModelScope.launch {
             careerRepository.ensureProfileExists(
+                userId = currentUserId,
                 displayName = displayName,
                 favoriteSuperstarId = _uiState.value.selectedPlayer.id,
+            )
+            careerRepository.syncPendingSqlToFirebase(
+                userId = currentUserId,
+                displayName = displayName,
+                favoriteSuperstarId = _uiState.value.selectedPlayer.id,
+            )
+        }
+        viewModelScope.launch {
+            careerRepository.streamCloudProfileToSql(currentUserId)
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    Log.w(TAG, "Cloud profile stream error", e)
+                }
+                .collect()
+        }
+        viewModelScope.launch {
+            careerRepository.streamCloudMatchesToSql(currentUserId)
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    Log.w(TAG, "Cloud matches stream error", e)
+                }
+                .collect()
+        }
+    }
+
+    fun selectMatchFilter(filter: MatchHistoryFilter) {
+        _matchFilter.value = filter
+    }
+
+    fun syncPendingRecordsNow() {
+        val starId = _uiState.value.selectedPlayer.id
+        viewModelScope.launch {
+            careerRepository.syncPendingSqlToFirebase(
+                userId = currentUserId,
+                displayName = displayName,
+                favoriteSuperstarId = starId,
             )
         }
     }
@@ -159,6 +207,7 @@ class WrestlingViewModel(
         applyPlayerSelection(superstar)
         viewModelScope.launch {
             careerRepository.updateFavoriteSuperstar(
+                userId = currentUserId,
                 superstarId = superstar.id,
                 displayName = displayName,
             )
@@ -306,6 +355,7 @@ class WrestlingViewModel(
         saveMatchJob = viewModelScope.launch {
             _uiState.update { it.copy(cloudMatchSaveState = CloudMatchSaveState.Saving) }
             val result = careerRepository.recordCompletedMatch(
+                userId = currentUserId,
                 outcome = outcome,
                 difficulty = difficulty,
                 displayName = displayName,

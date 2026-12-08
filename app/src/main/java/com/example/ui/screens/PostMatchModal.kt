@@ -340,7 +340,7 @@ private fun CloudSyncBanner(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Saving match to Career Vault...",
+                        text = "Saving match to SQLite & Firebase...",
                         style = MaterialTheme.typography.labelSmall,
                         color = PlayerCyan,
                     )
@@ -367,7 +367,7 @@ private fun CloudSyncBanner(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "RECORD SAVED TO CLOUD CAREER VAULT",
+                        text = "SAVED TO SQLITE & FIREBASE CLOUD",
                         style = MaterialTheme.typography.labelSmall,
                         color = VictoryEmerald,
                     )
@@ -398,7 +398,7 @@ private fun CloudSyncBanner(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Cloud sync failed",
+                            text = "Saved to SQL • Cloud sync pending",
                             style = MaterialTheme.typography.labelSmall,
                             color = DangerRed,
                         )
