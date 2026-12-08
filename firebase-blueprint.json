@@ -1,0 +1,177 @@
+{
+  "entities": {
+    "UserCareerProfile": {
+      "title": "UserCareerProfile",
+      "description": "Authenticated wrestler career stats and preferences owned by the signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name or ring moniker (1 to 40 characters)."
+        },
+        "favoriteSuperstarId": {
+          "type": "string",
+          "enum": ["apex", "spectre", "kane", "viper"],
+          "description": "Most recently selected or favorite superstar ID."
+        },
+        "matchesPlayed": {
+          "type": "integer",
+          "description": "Total completed matches."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total career wins."
+        },
+        "losses": {
+          "type": "integer",
+          "description": "Total career losses."
+        },
+        "pinfallWins": {
+          "type": "integer",
+          "description": "Total wins achieved by 3-count pinfall."
+        },
+        "knockoutWins": {
+          "type": "integer",
+          "description": "Total wins achieved by knockout."
+        },
+        "bestCombo": {
+          "type": "integer",
+          "description": "Highest strike combo achieved in any match."
+        },
+        "totalDamageDealt": {
+          "type": "integer",
+          "description": "Cumulative damage dealt across all matches."
+        },
+        "currentWinStreak": {
+          "type": "integer",
+          "description": "Current consecutive win streak."
+        },
+        "bestWinStreak": {
+          "type": "integer",
+          "description": "All-time longest consecutive win streak."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp() on mutation."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "favoriteSuperstarId",
+        "matchesPlayed",
+        "wins",
+        "losses",
+        "pinfallWins",
+        "knockoutWins",
+        "bestCombo",
+        "totalDamageDealt",
+        "currentWinStreak",
+        "bestWinStreak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Immutable telemetry log for a completed wrestling match, with optional Gemini AI post-match breakdown.",
+      "type": "object",
+      "properties": {
+        "playerName": {
+          "type": "string",
+          "description": "Name of the player's chosen superstar."
+        },
+        "opponentName": {
+          "type": "string",
+          "description": "Name of the CPU opponent superstar."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["ROOKIE", "CONTENDER", "LEGEND"],
+          "description": "Match AI difficulty level."
+        },
+        "playerWon": {
+          "type": "boolean",
+          "description": "True if the player won the match."
+        },
+        "winMethod": {
+          "type": "string",
+          "enum": ["3-COUNT PINFALL", "KNOCKOUT"],
+          "description": "Method by which the match concluded."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Match duration in whole seconds."
+        },
+        "playerDamageDealt": {
+          "type": "integer",
+          "description": "Damage dealt by the player."
+        },
+        "aiDamageDealt": {
+          "type": "integer",
+          "description": "Damage dealt by the CPU rival."
+        },
+        "maxCombo": {
+          "type": "integer",
+          "description": "Highest combo streak achieved by the player in this match."
+        },
+        "nearFalls": {
+          "type": "integer",
+          "description": "Count of 2+ near-fall kickouts in the match."
+        },
+        "aiBreakdown": {
+          "type": "string",
+          "description": "Optional Gemini ringside post-match report text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp() on mutation."
+        }
+      },
+      "required": [
+        "playerName",
+        "opponentName",
+        "difficulty",
+        "playerWon",
+        "winMethod",
+        "durationSeconds",
+        "playerDamageDealt",
+        "aiDamageDealt",
+        "maxCombo",
+        "nearFalls",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserCareerProfile"
+      },
+      "description": "Per-user career wrestling profile and aggregate telemetry."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": {
+        "$ref": "#/entities/MatchRecord"
+      },
+      "description": "Per-user chronological match history logs."
+    }
+  }
+}

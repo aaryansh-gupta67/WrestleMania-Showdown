@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -66,9 +68,13 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ai.AiPanelState
 import com.example.ai.CoachChatEntry
+import com.example.data.CloudUiState
+import com.example.data.MatchRecord
+import com.example.data.UserCareerProfile
 import com.example.game.Difficulty
 import com.example.game.Superstar
 import com.example.game.SuperstarRoster
+import com.example.ui.components.CareerLedgerCard
 import com.example.ui.theme.ArenaObsidian
 import com.example.ui.theme.ChampionshipGold
 import com.example.ui.theme.DangerRed
@@ -83,6 +89,10 @@ import com.example.ui.theme.WarRoomSlate
 
 @Composable
 fun MenuScreen(
+    userDisplayName: String,
+    userEmail: String?,
+    profileState: CloudUiState<UserCareerProfile?>,
+    matchesState: CloudUiState<List<MatchRecord>>,
     selectedPlayer: Superstar,
     selectedOpponent: Superstar,
     difficulty: Difficulty,
@@ -95,6 +105,7 @@ fun MenuScreen(
     onRequestScout: () -> Unit,
     onAskCoach: (String) -> Unit,
     onStartMatch: () -> Unit,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -190,10 +201,29 @@ fun MenuScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Signed-in Google Profile Strip + Sign Out
+            AccountStatusStrip(
+                displayName = userDisplayName,
+                email = userEmail,
+                onSignOut = onSignOut,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Main Event Matchup Banner
             MatchupPreviewBar(
                 player = selectedPlayer,
                 opponent = selectedOpponent,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Cloud Career Stats & Chronological Match Ledger
+            CareerLedgerCard(
+                profileState = profileState,
+                matchesState = matchesState,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
@@ -947,6 +977,83 @@ private fun KeyHintChip(
                 style = MaterialTheme.typography.bodyMedium,
                 color = InkPrimary,
             )
+        }
+    }
+}
+
+@Composable
+private fun AccountStatusStrip(
+    displayName: String,
+    email: String?,
+    onSignOut: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = TelemetryCard,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, TelemetryBorder),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AccountCircle,
+                    contentDescription = "Signed in account",
+                    tint = PlayerCyan,
+                    modifier = Modifier.size(28.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = displayName,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = InkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!email.isNullOrBlank()) {
+                        Text(
+                            text = email,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = onSignOut,
+                border = BorderStroke(1.dp, TelemetryBorder),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("sign_out_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Logout,
+                    contentDescription = null,
+                    tint = InkSecondary,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.sign_out_cta),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkPrimary,
+                )
+            }
         }
     }
 }

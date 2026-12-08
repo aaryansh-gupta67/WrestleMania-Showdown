@@ -17,4 +17,7 @@
     <string name="resume_cta">RESUME BOUT</string>
     <string name="rematch_cta">REMATCH</string>
     <string name="menu_cta">ROSTER MENU</string>
+    <string name="google_sign_in_cta">SIGN IN WITH GOOGLE</string>
+    <string name="sign_out_cta">SIGN OUT</string>
+    <string name="career_ledger_title">CAREER RECORD &amp; MATCH LEDGER</string>
 </resources>

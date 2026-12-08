@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ai.AiPanelState
+import com.example.game.CloudMatchSaveState
 import com.example.game.MatchOutcome
 import com.example.ui.components.formatClock
 import com.example.ui.theme.ArenaObsidian
@@ -53,11 +54,16 @@ import com.example.ui.theme.TelemetryBorder
 import com.example.ui.theme.TelemetryCard
 import com.example.ui.theme.VictoryEmerald
 import com.example.ui.theme.WarRoomSlate
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material3.TextButton
 
 @Composable
 fun PostMatchOverlay(
     outcome: MatchOutcome,
     postMatchAiState: AiPanelState,
+    cloudSaveState: CloudMatchSaveState,
+    onRetryCloudSave: () -> Unit,
     onRequestAiAnalysis: () -> Unit,
     onRematch: () -> Unit,
     onBackToMenu: () -> Unit,
@@ -109,7 +115,14 @@ fun PostMatchOverlay(
                     textAlign = TextAlign.Center,
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                CloudSyncBanner(
+                    cloudSaveState = cloudSaveState,
+                    onRetry = onRetryCloudSave,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Mission Control Match Telemetry Summary
                 Surface(
@@ -298,5 +311,107 @@ private fun TelemetryStatRow(
             style = MaterialTheme.typography.labelLarge,
             color = PlayerCyan,
         )
+    }
+}
+
+@Composable
+private fun CloudSyncBanner(
+    cloudSaveState: CloudMatchSaveState,
+    onRetry: () -> Unit,
+) {
+    when (cloudSaveState) {
+        CloudMatchSaveState.Idle -> Unit
+        CloudMatchSaveState.Saving -> {
+            Surface(
+                color = PlayerCyan.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, PlayerCyan.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = PlayerCyan,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Saving match to Career Vault...",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PlayerCyan,
+                    )
+                }
+            }
+        }
+        is CloudMatchSaveState.Saved -> {
+            Surface(
+                color = VictoryEmerald.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, VictoryEmerald.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CloudDone,
+                        contentDescription = null,
+                        tint = VictoryEmerald,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "RECORD SAVED TO CLOUD CAREER VAULT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = VictoryEmerald,
+                    )
+                }
+            }
+        }
+        is CloudMatchSaveState.Error -> {
+            Surface(
+                color = DangerRed.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CloudOff,
+                            contentDescription = null,
+                            tint = DangerRed,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Cloud sync failed",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DangerRed,
+                        )
+                    }
+                    TextButton(onClick = onRetry) {
+                        Text(
+                            text = "RETRY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ChampionshipGold,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

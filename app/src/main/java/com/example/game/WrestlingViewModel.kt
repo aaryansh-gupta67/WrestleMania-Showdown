@@ -6,18 +6,35 @@ import androidx.lifecycle.viewModelScope
 import com.example.ai.AiPanelState
 import com.example.ai.CoachChatEntry
 import com.example.ai.RingsideAiService
+import com.example.data.CareerRepository
+import com.example.data.CloudUiState
+import com.example.data.MatchRecord
+import com.example.data.UserCareerProfile
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.content
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TAG = "WrestlingViewModel"
+
+sealed interface CloudMatchSaveState {
+    data object Idle : CloudMatchSaveState
+    data object Saving : CloudMatchSaveState
+    data class Saved(val matchId: String) : CloudMatchSaveState
+    data class Error(val message: String) : CloudMatchSaveState
+}
 
 data class GameUiState(
     val screen: ScreenRoute = ScreenRoute.MENU,
@@ -33,9 +50,14 @@ data class GameUiState(
     val postMatchAiState: AiPanelState = AiPanelState.Idle,
     val coachMessages: List<CoachChatEntry> = emptyList(),
     val coachReplyState: AiPanelState = AiPanelState.Idle,
+    val cloudMatchSaveState: CloudMatchSaveState = CloudMatchSaveState.Idle,
 )
 
-class WrestlingViewModel : ViewModel() {
+class WrestlingViewModel(
+    private val currentUserId: String,
+    private val displayName: String,
+    private val careerRepository: CareerRepository,
+) : ViewModel() {
 
     private val soundEngine = SoundFxEngine()
     private val aiService = RingsideAiService()
@@ -47,6 +69,55 @@ class WrestlingViewModel : ViewModel() {
     private var scoutJob: Job? = null
     private var postMatchAiJob: Job? = null
     private var coachJob: Job? = null
+    private var saveMatchJob: Job? = null
+
+    private var matchRecordedForCurrentBout = false
+    private var pendingBreakdownForSavedMatch: String? = null
+    private var userChangedPlayer = false
+    private var restoredFavoriteOnce = false
+
+    val careerProfileState: StateFlow<CloudUiState<UserCareerProfile?>> =
+        careerRepository.observeProfile(currentUserId)
+            .onEach { profile ->
+                if (!userChangedPlayer && !restoredFavoriteOnce && profile != null) {
+                    restoredFavoriteOnce = true
+                    val savedStar = SuperstarRoster.all.firstOrNull { it.id == profile.favoriteSuperstarId }
+                    if (savedStar != null) {
+                        applyPlayerSelection(savedStar)
+                    }
+                }
+            }
+            .map<UserCareerProfile?, CloudUiState<UserCareerProfile?>> { CloudUiState.Success(it) }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                val rootError = firestoreError ?: error
+                emit(CloudUiState.Error(rootError.localizedMessage ?: "Failed to sync career profile."))
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000L),
+                initialValue = CloudUiState.Loading,
+            )
+
+    val recentMatchesState: StateFlow<CloudUiState<List<MatchRecord>>> =
+        careerRepository.observeRecentMatches(currentUserId)
+            .map<List<MatchRecord>, CloudUiState<List<MatchRecord>>> { CloudUiState.Success(it) }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                val rootError = firestoreError ?: error
+                emit(CloudUiState.Error(rootError.localizedMessage ?: "Failed to load match history."))
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000L),
+                initialValue = CloudUiState.Loading,
+            )
 
     private val coachSdkHistory = mutableListOf<Content>()
     private var nextCoachMsgId = 1L
@@ -59,7 +130,16 @@ class WrestlingViewModel : ViewModel() {
 
     private val pressedKeys = mutableSetOf<String>()
 
-    fun selectPlayer(superstar: Superstar) {
+    init {
+        viewModelScope.launch {
+            careerRepository.ensureProfileExists(
+                displayName = displayName,
+                favoriteSuperstarId = _uiState.value.selectedPlayer.id,
+            )
+        }
+    }
+
+    private fun applyPlayerSelection(superstar: Superstar) {
         _uiState.update { state ->
             val adjustedOpponent = if (state.selectedOpponent.id == superstar.id) {
                 SuperstarRoster.all.first { it.id != superstar.id }
@@ -70,6 +150,17 @@ class WrestlingViewModel : ViewModel() {
                 selectedPlayer = superstar,
                 selectedOpponent = adjustedOpponent,
                 scoutState = AiPanelState.Idle,
+            )
+        }
+    }
+
+    fun selectPlayer(superstar: Superstar) {
+        userChangedPlayer = true
+        applyPlayerSelection(superstar)
+        viewModelScope.launch {
+            careerRepository.updateFavoriteSuperstar(
+                superstarId = superstar.id,
+                displayName = displayName,
             )
         }
     }
@@ -89,6 +180,10 @@ class WrestlingViewModel : ViewModel() {
     fun startMatch() {
         val current = _uiState.value
         postMatchAiJob?.cancel()
+        saveMatchJob?.cancel()
+        matchRecordedForCurrentBout = false
+        pendingBreakdownForSavedMatch = null
+
         val newEngine = WrestlingEngine(
             playerSuperstar = current.selectedPlayer,
             opponentSuperstar = current.selectedOpponent,
@@ -114,6 +209,7 @@ class WrestlingViewModel : ViewModel() {
                 isPaused = false,
                 world = newEngine.world,
                 postMatchAiState = AiPanelState.Idle,
+                cloudMatchSaveState = CloudMatchSaveState.Idle,
             )
         }
     }
@@ -129,6 +225,7 @@ class WrestlingViewModel : ViewModel() {
                 isPaused = false,
                 world = null,
                 postMatchAiState = AiPanelState.Idle,
+                cloudMatchSaveState = CloudMatchSaveState.Idle,
             )
         }
     }
@@ -164,7 +261,9 @@ class WrestlingViewModel : ViewModel() {
         val activeEngine = engine ?: return
         if (_uiState.value.isPaused) return
         activeEngine.handlePlayerInput(input)
-        _uiState.update { it.copy(world = activeEngine.world) }
+        val updatedWorld = activeEngine.world
+        _uiState.update { it.copy(world = updatedWorld) }
+        checkAndRecordMatchOutcome(updatedWorld.outcome)
     }
 
     fun tickFrame(dt: Float) {
@@ -183,7 +282,55 @@ class WrestlingViewModel : ViewModel() {
         val moveY = if (keyX != 0f || keyY != 0f) keyY else stickMoveY
 
         activeEngine.step(dt, moveX, moveY)
-        _uiState.update { it.copy(world = activeEngine.world) }
+        val updatedWorld = activeEngine.world
+        _uiState.update { it.copy(world = updatedWorld) }
+        checkAndRecordMatchOutcome(updatedWorld.outcome)
+    }
+
+    private fun checkAndRecordMatchOutcome(outcome: MatchOutcome?) {
+        if (outcome != null && !matchRecordedForCurrentBout) {
+            matchRecordedForCurrentBout = true
+            persistOutcomeToCloud(outcome, _uiState.value.difficulty)
+        }
+    }
+
+    fun retryCloudMatchSave() {
+        val outcome = _uiState.value.world?.outcome ?: return
+        if (_uiState.value.cloudMatchSaveState is CloudMatchSaveState.Saving) return
+        persistOutcomeToCloud(outcome, _uiState.value.difficulty)
+    }
+
+    private fun persistOutcomeToCloud(outcome: MatchOutcome, difficulty: Difficulty) {
+        val starId = _uiState.value.selectedPlayer.id
+        saveMatchJob?.cancel()
+        saveMatchJob = viewModelScope.launch {
+            _uiState.update { it.copy(cloudMatchSaveState = CloudMatchSaveState.Saving) }
+            val result = careerRepository.recordCompletedMatch(
+                outcome = outcome,
+                difficulty = difficulty,
+                displayName = displayName,
+                favoriteSuperstarId = starId,
+            )
+            result.fold(
+                onSuccess = { matchId ->
+                    _uiState.update { it.copy(cloudMatchSaveState = CloudMatchSaveState.Saved(matchId)) }
+                    val pendingBreakdown = pendingBreakdownForSavedMatch
+                    if (!pendingBreakdown.isNullOrBlank()) {
+                        pendingBreakdownForSavedMatch = null
+                        careerRepository.attachAiBreakdown(matchId, pendingBreakdown)
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            cloudMatchSaveState = CloudMatchSaveState.Error(
+                                error.localizedMessage ?: "Failed to sync match telemetry."
+                            )
+                        )
+                    }
+                },
+            )
+        }
     }
 
     fun requestMatchupScout() {
@@ -239,6 +386,15 @@ class WrestlingViewModel : ViewModel() {
                 )
                 if (fullText.isNotBlank()) {
                     _uiState.update { it.copy(postMatchAiState = AiPanelState.Success(fullText)) }
+                    when (val saveState = _uiState.value.cloudMatchSaveState) {
+                        is CloudMatchSaveState.Saved -> {
+                            careerRepository.attachAiBreakdown(saveState.matchId, fullText)
+                        }
+                        CloudMatchSaveState.Saving -> {
+                            pendingBreakdownForSavedMatch = fullText
+                        }
+                        else -> Unit
+                    }
                 } else {
                     _uiState.update {
                         it.copy(postMatchAiState = AiPanelState.Error("Gemini returned an empty match report."))

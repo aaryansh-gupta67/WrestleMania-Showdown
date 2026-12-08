@@ -68,6 +68,7 @@ fun MatchScreen(
     onTogglePause: () -> Unit,
     onToggleMute: () -> Unit,
     onRequestPostMatchAi: () -> Unit,
+    onRetryCloudSave: () -> Unit,
     onRematch: () -> Unit,
     onBackToMenu: () -> Unit,
     modifier: Modifier = Modifier,
@@ -280,6 +281,8 @@ fun MatchScreen(
             PostMatchOverlay(
                 outcome = outcome,
                 postMatchAiState = uiState.postMatchAiState,
+                cloudSaveState = uiState.cloudMatchSaveState,
+                onRetryCloudSave = onRetryCloudSave,
                 onRequestAiAnalysis = onRequestPostMatchAi,
                 onRematch = onRematch,
                 onBackToMenu = onBackToMenu,

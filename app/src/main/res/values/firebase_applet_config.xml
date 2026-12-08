@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-wrestlem-2e6f3a28-60a1-4da7-b888-d44764ac29be</string>
     <string name="recaptcha_site_key" translatable="false">6LfLzT8uAAAAALGNaM3BW6DFIeXEQma4g8lUKbwI</string>
 </resources>
