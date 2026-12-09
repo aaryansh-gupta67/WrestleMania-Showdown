@@ -44,7 +44,14 @@ jobs:
           fi
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --list > /tmp/sdk_list.txt 2>/dev/null || true
+          PACKAGES=("platform-tools" "build-tools;36.0.0")
+          if grep -q "platforms;android-36.1" /tmp/sdk_list.txt; then
+            PACKAGES+=("platforms;android-36.1")
+          elif grep -q "platforms;android-36" /tmp/sdk_list.txt; then
+            PACKAGES+=("platforms;android-36")
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "${PACKAGES[@]}"
           INSTALL_STATUS=$?
           set -o pipefail
           if [ "$INSTALL_STATUS" -ne 0 ]; then
@@ -109,7 +116,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > my-upload-key.jks
           ./gradlew :app:assembleRelease :app:bundleRelease
 
       - name: Upload Signed Release APK & AAB
