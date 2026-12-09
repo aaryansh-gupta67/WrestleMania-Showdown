@@ -46,17 +46,25 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --list > /tmp/sdk_list.txt 2>/dev/null || true
           PACKAGES=("platform-tools" "build-tools;36.0.0")
+          SDK_CHANNEL_FLAG=""
           if grep -q "platforms;android-36.1" /tmp/sdk_list.txt; then
             PACKAGES+=("platforms;android-36.1")
-          elif grep -q "platforms;android-36" /tmp/sdk_list.txt; then
-            PACKAGES+=("platforms;android-36")
+          else
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --list --channel=1 > /tmp/sdk_list_ch1.txt 2>/dev/null || true
+            if grep -q "platforms;android-36.1" /tmp/sdk_list_ch1.txt; then
+              PACKAGES+=("platforms;android-36.1")
+              SDK_CHANNEL_FLAG="--channel=1"
+            elif grep -q "platforms;android-36" /tmp/sdk_list.txt; then
+              PACKAGES+=("platforms;android-36")
+            fi
           fi
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "${PACKAGES[@]}"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" $SDK_CHANNEL_FLAG --install "${PACKAGES[@]}"
           INSTALL_STATUS=$?
           set -o pipefail
           if [ "$INSTALL_STATUS" -ne 0 ]; then
             exit "$INSTALL_STATUS"
           fi
+          ls -la "$SDK_ROOT/platforms" || true
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
@@ -77,10 +85,10 @@ jobs:
           fi
 
       - name: Run wrestling engine & SQL unit tests
-        run: ./gradlew :app:testDebugUnitTest --tests "com.example.WrestlingEngineTest" --tests "com.example.SqlDatabaseTest"
+        run: ./gradlew :app:testDebugUnitTest --tests "com.example.WrestlingEngineTest" --tests "com.example.SqlDatabaseTest" --console=plain --stacktrace
 
       - name: Build Debug APK and AAB
-        run: ./gradlew :app:assembleDebug :app:bundleDebug
+        run: ./gradlew :app:assembleDebug :app:bundleDebug --console=plain --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v6

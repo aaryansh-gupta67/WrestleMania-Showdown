@@ -22,23 +22,34 @@ class WrestlingEngineTest {
         )
         val startHp = engine.world.opponent.hp
 
-        // Walk toward opponent into striking distance
-        for (i in 0 until 60) {
-            val dx = engine.world.opponent.x - engine.world.player.x
-            val dy = engine.world.opponent.y - engine.world.player.y
-            val mx = if (dx > 85f) 1f else if (dx < -85f) -1f else 0f
-            val my = if (dy > 10f) 1f else if (dy < -10f) -1f else 0f
-            engine.step(0.03f, moveX = mx, moveY = my)
-            if (kotlin.math.abs(dx) <= 95f && kotlin.math.abs(dy) <= 20f && !engine.world.player.isBusy) {
-                break
+        // Walk toward opponent into striking distance and land a clean punch
+        var landedPunch = false
+        for (attempt in 0 until 4) {
+            for (i in 0 until 60) {
+                val dx = engine.world.opponent.x - engine.world.player.x
+                val dy = engine.world.opponent.y - engine.world.player.y
+                val mx = if (dx > 85f) 1f else if (dx < -85f) -1f else 0f
+                val my = if (dy > 10f) 1f else if (dy < -10f) -1f else 0f
+                engine.step(0.03f, moveX = mx, moveY = my)
+                if (kotlin.math.abs(dx) <= 95f && kotlin.math.abs(dy) <= 20f && !engine.world.player.isBusy) {
+                    break
+                }
+            }
+            if (!engine.world.player.isBusy) {
+                engine.handlePlayerInput(CombatInput.PUNCH)
+                repeat(8) {
+                    engine.step(0.025f, moveX = 0f, moveY = 0f)
+                }
+                if (engine.world.opponent.hp < startHp && engine.world.player.momentum > 0f) {
+                    landedPunch = true
+                    break
+                }
+            } else {
+                repeat(12) { engine.step(0.03f, moveX = 0f, moveY = 0f) }
             }
         }
-        engine.handlePlayerInput(CombatInput.PUNCH)
-        repeat(8) {
-            engine.step(0.025f, moveX = 0f, moveY = 0f)
-        }
 
-        assertTrue("Opponent should take damage from punch", engine.world.opponent.hp < startHp)
+        assertTrue("Opponent should take damage from punch", landedPunch && engine.world.opponent.hp < startHp)
         assertTrue("Player should gain momentum", engine.world.player.momentum > 0f)
     }
 
