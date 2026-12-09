@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ai.AiPanelState
 import com.example.ai.CoachChatEntry
+import com.example.ai.CoachProvider
 import com.example.data.CloudUiState
 import com.example.data.DualDbSyncStats
 import com.example.data.MatchHistoryFilter
@@ -103,6 +104,7 @@ fun MenuScreen(
     scoutState: AiPanelState,
     coachMessages: List<CoachChatEntry>,
     coachReplyState: AiPanelState,
+    coachProvider: CoachProvider,
     onSelectMatchFilter: (MatchHistoryFilter) -> Unit,
     onSyncPendingNow: () -> Unit,
     onSelectPlayer: (Superstar) -> Unit,
@@ -110,6 +112,7 @@ fun MenuScreen(
     onSelectDifficulty: (Difficulty) -> Unit,
     onRequestScout: () -> Unit,
     onAskCoach: (String) -> Unit,
+    onSelectCoachProvider: (CoachProvider) -> Unit,
     onStartMatch: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
@@ -244,8 +247,10 @@ fun MenuScreen(
                 scoutState = scoutState,
                 coachMessages = coachMessages,
                 coachReplyState = coachReplyState,
+                coachProvider = coachProvider,
                 onRequestScout = onRequestScout,
                 onAskCoach = onAskCoach,
+                onSelectCoachProvider = onSelectCoachProvider,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
@@ -385,8 +390,10 @@ private fun GeminiTacticalHubCard(
     scoutState: AiPanelState,
     coachMessages: List<CoachChatEntry>,
     coachReplyState: AiPanelState,
+    coachProvider: CoachProvider,
     onRequestScout: () -> Unit,
     onAskCoach: (String) -> Unit,
+    onSelectCoachProvider: (CoachProvider) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showCoachChat by remember { mutableStateOf(false) }
@@ -413,7 +420,7 @@ private fun GeminiTacticalHubCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "GEMINI RINGSIDE INTELLIGENCE",
+                        text = "RINGSIDE AI INTELLIGENCE",
                         style = MaterialTheme.typography.labelLarge,
                         color = PlayerCyan,
                     )
@@ -442,6 +449,42 @@ private fun GeminiTacticalHubCard(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "CORNER COACH PROVIDER",
+                style = MaterialTheme.typography.labelSmall,
+                color = InkSecondary,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { onSelectCoachProvider(CoachProvider.GEMINI) },
+                    border = BorderStroke(
+                        if (coachProvider == CoachProvider.GEMINI) 2.dp else 1.dp,
+                        if (coachProvider == CoachProvider.GEMINI) PlayerCyan else TelemetryBorder,
+                    ),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("GEMINI", color = PlayerCyan)
+                }
+                OutlinedButton(
+                    onClick = { onSelectCoachProvider(CoachProvider.CHATGPT) },
+                    border = BorderStroke(
+                        if (coachProvider == CoachProvider.CHATGPT) 2.dp else 1.dp,
+                        if (coachProvider == CoachProvider.CHATGPT) ChampionshipGold else TelemetryBorder,
+                    ),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("CHATGPT API", color = ChampionshipGold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             when (scoutState) {
                 AiPanelState.Idle -> {

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.AiPanelState
 import com.example.ai.CoachChatEntry
+import com.example.ai.CoachProvider
+import com.example.ai.OpenAiCoachService
 import com.example.ai.RingsideAiService
 import com.example.data.CareerRepository
 import com.example.data.CloudUiState
@@ -54,6 +56,7 @@ data class GameUiState(
     val postMatchAiState: AiPanelState = AiPanelState.Idle,
     val coachMessages: List<CoachChatEntry> = emptyList(),
     val coachReplyState: AiPanelState = AiPanelState.Idle,
+    val coachProvider: CoachProvider = CoachProvider.GEMINI,
     val cloudMatchSaveState: CloudMatchSaveState = CloudMatchSaveState.Idle,
 )
 
@@ -66,6 +69,7 @@ class WrestlingViewModel(
 
     private val soundEngine = SoundFxEngine()
     private val aiService = RingsideAiService()
+    private val openAiCoachService = OpenAiCoachService()
     private var engine: WrestlingEngine? = null
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -223,6 +227,18 @@ class WrestlingViewModel(
     fun selectDifficulty(difficulty: Difficulty) {
         _uiState.update {
             it.copy(difficulty = difficulty, scoutState = AiPanelState.Idle)
+        }
+    }
+
+    fun selectCoachProvider(provider: CoachProvider) {
+        if (_uiState.value.coachProvider == provider) return
+        coachSdkHistory.clear()
+        _uiState.update {
+            it.copy(
+                coachProvider = provider,
+                coachMessages = emptyList(),
+                coachReplyState = AiPanelState.Idle,
+            )
         }
     }
 
@@ -481,19 +497,30 @@ class WrestlingViewModel(
                 )
             }
             try {
-                val replyText = aiService.streamCoachChatReply(
-                    history = coachSdkHistory.toList(),
-                    userQuestion = question,
-                    player = snapshot.selectedPlayer,
-                    opponent = snapshot.selectedOpponent,
-                    difficulty = snapshot.difficulty,
-                    onChunk = { partial ->
-                        _uiState.update { it.copy(coachReplyState = AiPanelState.Streaming(partial)) }
-                    },
-                )
+                val replyText = when (snapshot.coachProvider) {
+                    CoachProvider.GEMINI -> aiService.streamCoachChatReply(
+                        history = coachSdkHistory.toList(),
+                        userQuestion = question,
+                        player = snapshot.selectedPlayer,
+                        opponent = snapshot.selectedOpponent,
+                        difficulty = snapshot.difficulty,
+                        onChunk = { partial ->
+                            _uiState.update { it.copy(coachReplyState = AiPanelState.Streaming(partial)) }
+                        },
+                    )
+                    CoachProvider.CHATGPT -> openAiCoachService.reply(
+                        userQuestion = question,
+                        playerName = snapshot.selectedPlayer.name,
+                        opponentName = snapshot.selectedOpponent.name,
+                        difficulty = snapshot.difficulty.label,
+                        history = snapshot.coachMessages,
+                    )
+                }
                 if (replyText.isNotBlank()) {
-                    coachSdkHistory.add(content("user") { text(question) })
-                    coachSdkHistory.add(content("model") { text(replyText) })
+                    if (snapshot.coachProvider == CoachProvider.GEMINI) {
+                        coachSdkHistory.add(content("user") { text(question) })
+                        coachSdkHistory.add(content("model") { text(replyText) })
+                    }
                     val aiEntry = CoachChatEntry(id = nextCoachMsgId++, isUser = false, text = replyText)
                     _uiState.update {
                         it.copy(

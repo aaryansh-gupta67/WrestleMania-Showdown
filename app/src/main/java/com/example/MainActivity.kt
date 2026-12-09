@@ -172,6 +172,7 @@ private fun AuthenticatedShowdownShell(
                 scoutState = uiState.scoutState,
                 coachMessages = uiState.coachMessages,
                 coachReplyState = uiState.coachReplyState,
+                coachProvider = uiState.coachProvider,
                 onSelectMatchFilter = vm::selectMatchFilter,
                 onSyncPendingNow = vm::syncPendingRecordsNow,
                 onSelectPlayer = vm::selectPlayer,
@@ -179,6 +180,7 @@ private fun AuthenticatedShowdownShell(
                 onSelectDifficulty = vm::selectDifficulty,
                 onRequestScout = vm::requestMatchupScout,
                 onAskCoach = vm::askCornerCoach,
+                onSelectCoachProvider = vm::selectCoachProvider,
                 onStartMatch = vm::startMatch,
                 onSignOut = onSignOut,
             )
